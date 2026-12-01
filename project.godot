@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="CVO — первый прототип"
-run/main_scene="res://scenes/world.tscn"
+config/name="CVO — тренировочный полигон"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]

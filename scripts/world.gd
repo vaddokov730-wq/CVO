@@ -1,7 +1,11 @@
 extends Node3D
 
 const PlayerScript = preload("res://scripts/player.gd")
+const TargetScript = preload("res://scripts/target.gd")
 const HUDScript = preload("res://scripts/hud.gd")
+var trainee: PlayerScript
+var hazard_timer: float = 0.0
+
 
 func _ready() -> void:
 	setup_input()
@@ -38,9 +42,12 @@ func _ready() -> void:
 	var player := PlayerScript.new()
 	player.position = Vector3(0, 2, 6)
 	add_child(player)
+	trainee = player
+	build_training()
 	var hud := HUDScript.new()
 	hud.player = player
 	add_child(hud)
+
 
 func block(center: Vector3, size: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
@@ -61,11 +68,18 @@ func block(center: Vector3, size: Vector3, color: Color) -> void:
 	body.add_child(collision)
 	add_child(body)
 
+
 func setup_input() -> void:
 	var bindings := {
-		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
-		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"jump": [KEY_SPACE], "crouch": [KEY_CTRL, KEY_C],
+		"move_forward": [KEY_W, KEY_UP],
+		"move_back": [KEY_S, KEY_DOWN],
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"jump": [KEY_SPACE],
+		"crouch": [KEY_CTRL, KEY_C],
+		"sprint": [KEY_SHIFT],
+		"reload": [KEY_R],
+		"shop": [KEY_B],
 	}
 	for action in bindings:
 		if not InputMap.has_action(action):
@@ -74,3 +88,49 @@ func setup_input() -> void:
 			var event := InputEventKey.new()
 			event.physical_keycode = key
 			InputMap.action_add_event(action, event)
+
+
+func build_training() -> void:
+	for x in [-8.0, -4.0, 0.0, 4.0, 8.0]:
+		block(Vector3(x, 1.5, -11.8), Vector3(3, 3, 0.4), Color("253b48"))
+		var target := TargetScript.new()
+		target.position = Vector3(x, 1.3, -10.8)
+		add_child(target)
+		block(Vector3(x, 0.02, -7), Vector3(0.10, 0.04, 5), Color("d4b775"))
+	for z in [1.0, -4.0, -8.0]:
+		block(Vector3(0, 0.03, z), Vector3(23, 0.06, 0.08), Color("d5d7ad"))
+	block(Vector3(-8, 0.5, 5), Vector3(3, 1, 1), Color("2c7c76"))
+	world_label("ОРУЖЕЙНАЯ [B]\nБесплатное снаряжение", Vector3(-8, 2.2, 5), Color("85f3cf"))
+	block(Vector3(8.5, 0.015, 6), Vector3(4, 0.03, 4), Color("a84c44"))
+	world_label(
+		"ПРОВЕРКА БРОНИ\n20 урона / сек\nВыйди из красной зоны",
+		Vector3(8.5, 2.4, 6),
+		Color("ffb49a")
+	)
+	world_label("СТРЕЛЬБИЩЕ / МИШЕНИ ВОССТАНАВЛИВАЮТСЯ", Vector3(0, 4, -12), Color("f1dc9b"))
+	world_label("ПРЫЖКИ", Vector3(-4, 3, -3), Color.WHITE)
+	world_label("ПРИСЯДЬ", Vector3(4.5, 2.4, -2), Color.WHITE)
+
+
+func world_label(text: String, point: Vector3, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.position = point
+	label.font_size = 40
+	label.pixel_size = 0.009
+	label.modulate = color
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(label)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(trainee) or trainee.blocked:
+		return
+	var point: Vector3 = trainee.global_position
+	if point.x > 6.5 and point.x < 10.5 and point.z > 4.0 and point.z < 8.0 and point.y < 2.5:
+		hazard_timer += delta
+		if hazard_timer >= 1.0:
+			hazard_timer -= 1.0
+			trainee.take_damage(20.0)
+	else:
+		hazard_timer = 0.0
